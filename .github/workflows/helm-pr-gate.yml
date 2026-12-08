@@ -1,0 +1,85 @@
+name: Helm Charts PR Gate (Lint, Unit Tests & Polaris)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "charts/**"
+      - ".github/workflows/helm-pr-gate.yml"
+  push:
+    branches: [main]
+    paths:
+      - "charts/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: helm-pr-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  POLARIS_VERSION: "9.6.3"
+  POLARIS_MIN_SCORE: "85"
+
+jobs:
+  validate-charts:
+    name: Lint, Unit Tests & Polaris Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout charts
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+
+      - name: Install helm-unittest plugin
+        run: helm plugin install https://github.com/helm-unittest/helm-unittest.git
+
+      - name: Install Fairwinds Polaris CLI
+        run: |
+          curl -sSL "https://github.com/FairwindsOps/polaris/releases/download/${POLARIS_VERSION}/polaris_linux_amd64.tar.gz" -o /tmp/polaris.tar.gz
+          tar -xzf /tmp/polaris.tar.gz -C /tmp polaris
+          sudo mv /tmp/polaris /usr/local/bin/polaris
+          polaris version
+
+      - name: Run Helm Lint
+        run: |
+          for chart in charts/*; do
+            echo "=== Linting ${chart} ==="
+            helm lint "$chart"
+          done
+
+      - name: Run Helm Unit Tests
+        run: |
+          for chart in charts/*; do
+            echo "=== Running unit tests for ${chart} ==="
+            helm unittest "$chart"
+          done
+
+      - name: Render Charts & Run Polaris Security/Best-Practice Audit
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rendered
+          for chart in charts/*; do
+            CHART_NAME=$(basename "$chart")
+            OUT_FILE="/tmp/rendered/${CHART_NAME}.yaml"
+            echo "=== Rendering ${chart} ==="
+            helm template "test-${CHART_NAME}" "$chart" \
+              --namespace apps \
+              --set image.repository=980955732464.dkr.ecr.ap-south-1.amazonaws.com/unbordered/sample \
+              --set image.tag=1.0.0 \
+              --set env.SERVICE_NAME=sample \
+              --set istio.enabled=true \
+              --set "istio.hosts[0]=sample.unbordered.in" \
+              > "$OUT_FILE"
+
+            echo "=== Running Polaris audit on ${CHART_NAME} ==="
+            polaris audit \
+              --audit-path "$OUT_FILE" \
+              --format pretty \
+              --set-exit-code-below-score "${POLARIS_MIN_SCORE}" \
+              --set-exit-code-on-danger
+          done

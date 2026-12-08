@@ -1,0 +1,77 @@
+suite: unbordered-service deployment & security hardening tests
+templates:
+  - deployment.yaml
+  - service.yaml
+  - configmap.yaml
+  - serviceaccount.yaml
+tests:
+  - it: enforces non-root UID 10001 and readOnlyRootFilesystem by default
+    set:
+      image.repository: 980955732464.dkr.ecr.ap-south-1.amazonaws.com/unbordered/ledger
+      image.tag: "1.0.0"
+    asserts:
+      - isKind:
+          of: Deployment
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 10001
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].securityContext.capabilities.drop
+          content: ALL
+        template: deployment.yaml
+
+  - it: mounts writable /tmp emptyDir volume for read-only root filesystem
+    set:
+      image.repository: 980955732464.dkr.ecr.ap-south-1.amazonaws.com/unbordered/ledger
+      image.tag: "1.0.0"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: tmp
+            mountPath: /tmp
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tmp
+            emptyDir: {}
+        template: deployment.yaml
+
+  - it: wires custom targetPort, probes, and ConfigMap env vars
+    set:
+      image.repository: 980955732464.dkr.ecr.ap-south-1.amazonaws.com/unbordered/ledger
+      image.tag: "1.0.0"
+      service.targetPort: 8083
+      env.SERVICE_NAME: ledger
+      env.SERVER_PORT: "8083"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 8083
+        template: deployment.yaml
+      - equal:
+          path: spec.ports[0].targetPort
+          value: 8083
+        template: service.yaml
+      - equal:
+          path: data.SERVICE_NAME
+          value: ledger
+        template: configmap.yaml
+      - exists:
+          path: spec.template.metadata.annotations["checksum/config"]
+        template: deployment.yaml

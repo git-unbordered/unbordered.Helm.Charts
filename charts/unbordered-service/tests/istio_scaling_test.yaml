@@ -1,0 +1,65 @@
+suite: unbordered-service Istio VirtualService, HPA, and PDB tests
+templates:
+  - virtualservice.yaml
+  - hpa.yaml
+  - pdb.yaml
+tests:
+  - it: does not render VirtualService, HPA, or PDB when disabled
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: virtualservice.yaml
+      - hasDocuments:
+          count: 0
+        template: hpa.yaml
+      - hasDocuments:
+          count: 0
+        template: pdb.yaml
+
+  - it: renders Istio VirtualService bound to istio-system/main-gateway when enabled
+    release:
+      name: ledger
+      namespace: apps
+    set:
+      istio.enabled: true
+      istio.hosts:
+        - ledger.unbordered.in
+    asserts:
+      - isKind:
+          of: VirtualService
+        template: virtualservice.yaml
+      - contains:
+          path: spec.gateways
+          content: istio-system/main-gateway
+        template: virtualservice.yaml
+      - contains:
+          path: spec.hosts
+          content: ledger.unbordered.in
+        template: virtualservice.yaml
+      - equal:
+          path: spec.http[0].route[0].destination.host
+          value: ledger.apps.svc.cluster.local
+        template: virtualservice.yaml
+
+  - it: renders HPA and PDB when enabled
+    set:
+      autoscaling.enabled: true
+      autoscaling.minReplicas: 2
+      autoscaling.maxReplicas: 6
+      pdb.enabled: true
+      pdb.minAvailable: 1
+    asserts:
+      - isKind:
+          of: HorizontalPodAutoscaler
+        template: hpa.yaml
+      - equal:
+          path: spec.minReplicas
+          value: 2
+        template: hpa.yaml
+      - isKind:
+          of: PodDisruptionBudget
+        template: pdb.yaml
+      - equal:
+          path: spec.minAvailable
+          value: 1
+        template: pdb.yaml

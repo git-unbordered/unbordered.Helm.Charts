@@ -59,6 +59,7 @@ resources:
     cpu: 100m
     memory: 256Mi
   limits:
+    cpu: 500m
     memory: 512Mi
 
 # Non-sensitive environment variables rendered into a ConfigMap
