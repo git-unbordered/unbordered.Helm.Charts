@@ -68,6 +68,23 @@ env: {}
 # Existing Kubernetes Secret names loaded via envFrom
 secretRefs: []
 
+# External Secrets Operator (ESO) — syncs AWS Secrets Manager / SSM into a managed K8s Secret
+# Automatically loaded into the pod via envFrom when enabled.
+externalSecret:
+  enabled: false
+  apiVersion: external-secrets.io/v1
+  refreshInterval: 1h
+  secretStoreRef:
+    name: aws-secretsmanager
+    kind: ClusterSecretStore
+  # Target Kubernetes Secret name (defaults to "<fullname>-eso-secrets")
+  targetSecretName: ""
+  # Extract all JSON keys from one or more remote secrets (e.g., shared DB creds + service secrets):
+  #   - key: /unbordered/dev/shared-db
+  dataFrom: []
+  # Optional explicit key mappings (standard ESO spec.data format):
+  data: []
+
 # Extra emptyDir writable mounts (e.g. /tmp is mounted automatically for JVM/app temp files)
 extraVolumeMounts: []
 extraVolumes: []
