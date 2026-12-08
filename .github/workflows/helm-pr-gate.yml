@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - "charts/**"
+      - ".github/workflows/helm-pr-gate.yml"
   workflow_dispatch:
 
 permissions:
@@ -34,9 +35,11 @@ jobs:
 
       - name: Setup Helm
         uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
 
       - name: Install helm-unittest plugin
-        run: helm plugin install https://github.com/helm-unittest/helm-unittest.git
+        run: helm plugin install https://github.com/helm-unittest/helm-unittest.git --version v0.7.2
 
       - name: Install Fairwinds Polaris CLI
         run: |
