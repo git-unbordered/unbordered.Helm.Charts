@@ -22,6 +22,9 @@ spec:
         {{- if .Values.env }}
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         {{- end }}
+        {{- if .Values.otel.enabled }}
+        instrumentation.opentelemetry.io/inject-{{ .Values.otel.runtime | default "java" }}: {{ .Values.otel.instrumentation | default "true" | quote }}
+        {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -40,6 +43,11 @@ spec:
             - name: {{ .Values.service.portName }}
               containerPort: {{ .Values.service.targetPort }}
               protocol: TCP
+          {{- if .Values.otel.enabled }}
+          env:
+            - name: OTEL_SERVICE_NAME
+              value: {{ .Values.otel.serviceName | default (include "unbordered-service.fullname" .) | quote }}
+          {{- end }}
           {{- if or .Values.env .Values.secretRefs .Values.externalSecret.enabled }}
           envFrom:
             {{- if .Values.env }}

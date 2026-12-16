@@ -1,0 +1,51 @@
+suite: unbordered-service OpenTelemetry auto-instrumentation tests
+templates:
+  - deployment.yaml
+tests:
+  - it: injects OTel Java annotation and OTEL_SERVICE_NAME by default
+    release:
+      name: investment
+    set:
+      image.repository: 980955732464.dkr.ecr.ap-south-1.amazonaws.com/unbordered/investment
+      image.tag: "1.0.0"
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["instrumentation.opentelemetry.io/inject-java"]
+          value: "apps/java-instrumentation"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_SERVICE_NAME
+            value: investment
+
+  - it: supports custom runtime, instrumentation name, and serviceName override
+    release:
+      name: analytics
+    set:
+      image.repository: 980955732464.dkr.ecr.ap-south-1.amazonaws.com/unbordered/analytics
+      image.tag: "1.0.0"
+      otel.runtime: python
+      otel.instrumentation: "apps/python-instrumentation"
+      otel.serviceName: analytics-worker
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["instrumentation.opentelemetry.io/inject-python"]
+          value: "apps/python-instrumentation"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: OTEL_SERVICE_NAME
+            value: analytics-worker
+
+  - it: omits OTel annotation and env when disabled
+    release:
+      name: ledger
+    set:
+      image.repository: 980955732464.dkr.ecr.ap-south-1.amazonaws.com/unbordered/ledger
+      image.tag: "1.0.0"
+      otel.enabled: false
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations["instrumentation.opentelemetry.io/inject-java"]
+      - notExists:
+          path: spec.template.spec.containers[0].env
