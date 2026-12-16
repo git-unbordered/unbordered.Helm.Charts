@@ -106,3 +106,10 @@ istio:
     - istio-system/main-gateway
   hosts: []
   pathPrefix: /
+
+# OpenTelemetry auto-instrumentation (zero code changes; requires OTel Operator + Instrumentation CR)
+otel:
+  enabled: true
+  runtime: java
+  instrumentation: "apps/java-instrumentation"
+  serviceName: ""
